@@ -3,8 +3,19 @@ import { resolve } from "node:path";
 
 // GitHub Pages serves the site from /bhagavadgita/; locally it is the root.
 // Two pages: the Mahabharata home and the Kurukshetra (Gita) wall.
+// Working notes live in HTML comments while we build; the published pages
+// ship without them.
+const stripComments = {
+  name: "strip-html-comments",
+  apply: "build" as const,
+  transformIndexHtml(html: string) {
+    return html.replace(/<!--(?!\[if)[\s\S]*?-->\s*/g, "");
+  },
+};
+
 export default defineConfig({
   base: process.env.BASE_PATH ?? "/",
+  plugins: [stripComments],
   build: {
     rollupOptions: {
       input: {

@@ -377,6 +377,13 @@ export function mountRelief(container: HTMLElement, specs: SceneSpec[]) {
     setPaused(_: boolean) {},
     reveal() {},
     wake() {},
+    debug() {
+      return {
+        rendered: 0,
+        contextLost: true,
+        panels: [] as { name: string; status: string; visible: boolean }[],
+      };
+    },
   };
   let renderer: THREE.WebGLRenderer;
   try {
@@ -397,6 +404,7 @@ export function mountRelief(container: HTMLElement, specs: SceneSpec[]) {
   let contextLost = false;
   let frame = 0;
   let lastTime = 0;
+  let rendered = 0;
   let elapsed = 0;
   let reveal = 0;
   // Entrances wait until the intro loader has lifted, so none is missed.
@@ -1067,6 +1075,7 @@ export function mountRelief(container: HTMLElement, specs: SceneSpec[]) {
         shared.uReveal.value = reveal;
       }
       render();
+      rendered++;
     }
     frame = requestAnimationFrame(tick);
   }
@@ -1081,11 +1090,35 @@ export function mountRelief(container: HTMLElement, specs: SceneSpec[]) {
       shared.uStill.value = paused ? 1 : 0;
       render();
     },
+    /** Read-only state for the site audit: frames drawn and each panel's status. */
+    debug() {
+      return {
+        rendered,
+        contextLost,
+        panels: scenes.map((state) => ({
+          name: state.spec.name,
+          status: state.status,
+          visible: state.mesh.visible,
+        })),
+      };
+    },
     /** Back from a hidden tab: drop stale pointer history and big frame gaps. */
     wake() {
       staleInput = true;
       lastTime = 0;
-      if (!contextLost) render();
+      // A page restored from the back/forward cache, or a phone that freed
+      // the GPU while the tab was away, can come back with its context gone
+      // and no restore event on the way: ask for it back.
+      const gl = renderer.getContext();
+      if (contextLost || gl.isContextLost()) {
+        try {
+          renderer.forceContextRestore();
+        } catch {
+          /* the browser restores it by itself, or the fallback stays */
+        }
+        return;
+      }
+      resize();
     },
     /** Start the carvings' entrances (called as the intro lifts). */
     reveal() {

@@ -440,9 +440,12 @@ footer p {
 }
 .footer-credit {
   grid-column: 1/-1;
-  font-size: 8px;
+  font-size: 10px;
+  line-height: 1.7;
   letter-spacing: 0.18em;
-  opacity: 0.5;
+  opacity: 0.75;
+  /* Clear the round sound button that floats in the corner. */
+  padding-right: 76px;
   margin-top: 25px;
 }
 dialog {

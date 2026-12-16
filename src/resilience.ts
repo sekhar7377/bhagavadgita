@@ -9,7 +9,12 @@
  *   broken image, and one retry when the connection returns).
  */
 type Hooks = {
-  sound: { enabled: boolean; enable(): Promise<void>; disable(): void };
+  sound: {
+    enabled: boolean;
+    wanted: boolean;
+    enable(): Promise<void>;
+    disable(remember?: boolean): void;
+  };
   wake(): void;
 };
 
@@ -21,7 +26,8 @@ export function mountResilience({ sound, wake }: Hooks) {
     if (document.hidden) {
       hiddenAt = performance.now();
       soundWasOn = sound.enabled;
-      if (soundWasOn) sound.disable();
+      // A pause the visitor did not ask for: keep their choice of sound.
+      if (soundWasOn) sound.disable(false);
     } else {
       wake();
       // Browsers let audio resume without a new gesture once it was allowed.
@@ -30,7 +36,12 @@ export function mountResilience({ sound, wake }: Hooks) {
     }
   });
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) wake();
+    if (!event.persisted) return;
+    // Restored from the back/forward cache: the wall and its GPU context
+    // come back, and the music resumes if the visitor had it on.
+    wake();
+    if (sound.wanted && !sound.enabled)
+      void sound.enable().catch(() => undefined);
   });
 
   // --- connection notice ------------------------------------------------------

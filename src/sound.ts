@@ -1,11 +1,17 @@
 /**
- * The site's score: a recorded flute piece in a lofi treatment, looped, faded in when the
- * visitor asks for sound and faded out when they turn it off or leave the
- * tab. Nothing downloads or plays until then.
+ * The site's score: a recorded flute piece in a lofi treatment, looped, faded
+ * in when the visitor asks for sound and faded out when they turn it off or
+ * leave the tab.
  *
- * Each page is its own document, so the playing position is kept in
- * sessionStorage and the music carries on from where it was on the next
- * page instead of starting over.
+ * The whole file is fetched quietly in the background as soon as the page
+ * has loaded (the service worker then keeps it), and plays from memory, so
+ * pressing Enter starts it at once and it never stalls waiting for the
+ * network while the carvings load.
+ *
+ * Each page is its own document, so the playing position and the visitor's
+ * choice to have sound are kept in sessionStorage: on the next page the
+ * music carries on from where it was, at the first tap or key if the
+ * browser does not allow it to start by itself.
  *
  * The dice hall's cast of dice is still synthesised and plays over it.
  */
@@ -16,6 +22,25 @@ const TRACK = `${import.meta.env.BASE_URL}audio/flute-soft.mp3`;
 const MUSIC = 0.6;
 const EFFECTS = 0.22;
 const POSITION_KEY = "gita-music-position";
+const WANTED_KEY = "gita-music-on";
+
+const store = {
+  get(key: string) {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key: string, value: string | null) {
+    try {
+      if (value === null) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, value);
+    } catch {
+      /* storage blocked: the music simply restarts on the next page */
+    }
+  },
+};
 
 export type Sound = ReturnType<typeof createSound>;
 
@@ -26,15 +51,24 @@ export function createSound() {
   let audio: HTMLAudioElement | null = null;
   let enabled = false;
   let pauseTimer = 0;
+  let blobUrl: string | null = null;
+  let prefetching: Promise<void> | null = null;
   const listeners = new Set<(on: boolean) => void>();
 
   const savePosition = () => {
-    if (!audio) return;
-    try {
-      sessionStorage.setItem(POSITION_KEY, String(audio.currentTime));
-    } catch {
-      /* storage blocked: the music simply restarts on the next page */
-    }
+    if (audio) store.set(POSITION_KEY, String(audio.currentTime));
+  };
+
+  /** Fetch the whole track into memory, once, without blocking anything. */
+  const prefetch = () => {
+    if (prefetching) return prefetching;
+    prefetching = fetch(TRACK)
+      .then((response) => (response.ok ? response.blob() : null))
+      .then((blob) => {
+        if (blob && !audio) blobUrl = URL.createObjectURL(blob);
+      })
+      .catch(() => undefined);
+    return prefetching;
   };
 
   const build = () => {
@@ -52,15 +86,11 @@ export function createSound() {
     effects.connect(out);
 
     audio = new Audio();
-    audio.src = TRACK;
+    // From memory when the background fetch has finished, else streamed.
+    audio.src = blobUrl ?? TRACK;
     audio.loop = true;
     audio.preload = "auto";
-    let saved = 0;
-    try {
-      saved = Number(sessionStorage.getItem(POSITION_KEY)) || 0;
-    } catch {
-      /* no saved position */
-    }
+    const saved = Number(store.get(POSITION_KEY)) || 0;
     // Seeking only sticks once the file's length is known.
     if (saved > 0)
       audio.addEventListener(
@@ -78,26 +108,70 @@ export function createSound() {
 
   const notify = () => listeners.forEach((listener) => listener(enabled));
 
-  return {
+  // If the browser refuses to start audio without a gesture on this page,
+  // start it at the visitor's first tap, click or key instead.
+  let waitingForGesture = false;
+  const startOnGesture = () => {
+    if (waitingForGesture) return;
+    waitingForGesture = true;
+    const go = () => {
+      window.removeEventListener("pointerdown", go, true);
+      window.removeEventListener("keydown", go, true);
+      waitingForGesture = false;
+      if (!enabled) void api.enable();
+    };
+    window.addEventListener("pointerdown", go, true);
+    window.addEventListener("keydown", go, true);
+  };
+
+  const api = {
     get enabled() {
       return enabled;
     },
-    /** Must be called from a user gesture (browsers require it for audio). */
+    /** Did the visitor turn sound on earlier in this visit? */
+    get wanted() {
+      return store.get(WANTED_KEY) === "1";
+    },
+    /** Warm the track in the background (call once the page has loaded). */
+    prefetch,
+    /**
+     * Turn sound on. Inside a user gesture it always starts; outside one it
+     * starts if the browser allows, otherwise at the next gesture.
+     */
     async enable() {
       if (enabled) return;
       if (!context) build();
       const ctx = context!;
       enabled = true;
+      store.set(WANTED_KEY, "1");
       window.clearTimeout(pauseTimer);
       // play() must start inside the gesture, before any await.
-      const playing = audio!.play().catch(() => undefined);
-      if (ctx.state === "suspended") await ctx.resume();
-      await playing;
+      const started = await Promise.all([
+        audio!.play().then(
+          () => true,
+          () => false,
+        ),
+        ctx.state === "suspended"
+          ? ctx.resume().catch(() => undefined)
+          : undefined,
+      ]).then(([ok]) => ok && ctx.state === "running");
+      if (!started) {
+        enabled = false;
+        audio!.pause();
+        startOnGesture();
+        notify();
+        return;
+      }
       out!.gain.cancelScheduledValues(ctx.currentTime);
       out!.gain.setTargetAtTime(1, ctx.currentTime, 1.2);
       notify();
     },
-    disable() {
+    /**
+     * Turn sound off. `remember: false` is a pause the visitor did not ask
+     * for (the tab was hidden): their choice to have sound stays.
+     */
+    disable(remember = true) {
+      if (remember) store.set(WANTED_KEY, null);
       if (!enabled || !context || !out) return;
       enabled = false;
       const ctx = context;
@@ -112,7 +186,7 @@ export function createSound() {
       notify();
     },
     toggle() {
-      return enabled ? this.disable() : this.enable();
+      return enabled ? api.disable() : api.enable();
     },
     /** Kept for callers; the recorded score doesn't follow scroll speed. */
     setEnergy(_value: number) {},
@@ -169,6 +243,8 @@ export function createSound() {
       audio?.pause();
       listeners.clear();
       void context?.close();
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
     },
   };
+  return api;
 }

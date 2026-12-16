@@ -1,6 +1,9 @@
 {
-  "name": "bhagavad-gita-stillness",
-  "version": "0.1.0",
+  "name": "mahabharata-eighteen-eclipses",
+  "version": "1.0.0",
+  "description": "Mahābhārata — The Eighteen Eclipses. An immersive carved-wall retelling of the epic, designed and developed by Made of Next.",
+  "author": "Made of Next",
+  "license": "UNLICENSED",
   "private": true,
   "type": "module",
   "scripts": {

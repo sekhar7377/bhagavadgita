@@ -542,6 +542,22 @@ At the user's request the first home carving is new: `vishvarupa` replaces `char
 - **Sources:** both carvings are ChatGPT plaster renders, kept in `docs/references/`. In `gandhara`, a distant caravan of Western-looking hooped wagons was inpainted away by hand.
 - **No flash on refresh:** every page now hides its body inline (with the `#c8c8c8` plaster background) until `style.css` loads, which sets `body { visibility: visible }`. This removes the brief unstyled flash of blue links on refresh, seen in dev, where Vite injects the CSS from JavaScript.
 
+## Milestone 23: launch hardening (16 December 2026)
+
+- **Music.** The track is fetched whole in the background once the page loads and plays from memory, so Enter starts it at once. Before, the 3.2 MB file streamed in pieces that bypassed the cache, and it stalled while the carvings loaded. The service worker now caches `/audio/` (cache `v2`). The visitor's sound choice is kept in sessionStorage (`gita-music-on`): sound carries into the next chapter, or starts at the first tap or key if the browser blocks autoplay. Turning it off is remembered. Hiding the tab pauses without forgetting the choice.
+- **Coming back.** Back/forward to the home page skips the entry title. On a back/forward-cache restore, `wake()` forces the WebGL context back if it was dropped, then re-lays the wall, and the music resumes if it was on.
+- **Made of Next.** The footer reads "Designed and developed by Made of Next · © 2026 Made of Next". Every page has `meta name="author"`, and `package.json` and the README carry the same. The build strips HTML comments, so internal notes never reach the published pages.
+- **Audit.**
+  - `scripts/audit-site.mjs` runs the production build in GPU Chromium and checks:
+    - every page loads, and every scene loads in view;
+    - console errors, failed requests and broken links;
+    - images, and sideways overflow;
+    - back and forward.
+  - For the phone pass, set `MOBILE=1`.
+  - `scripts/check-music.mjs` checks the music across pages.
+  - Both audit passes (desktop and phone) report no problems, and all 17 tests pass.
+  - The engine exposes a read-only `window.__wall.debug()` for the audit.
+
 ## GPU speed-ups (14 November 2026)
 
 The user asked to use the GPU (GTX 1650) to speed up the work.

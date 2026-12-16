@@ -8,7 +8,7 @@
  * Bump VERSION to drop old caches after a deploy that changes cached files
  * in place (hashed assets don't need it).
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const PAGES = `pages-${VERSION}`;
 const ASSETS = `assets-${VERSION}`;
 const scope = new URL(self.registration.scope).pathname;
@@ -88,7 +88,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   const cacheable =
-    /\/(assets|relief|art|social)\//.test(url.pathname) ||
+    /\/(assets|relief|art|social|audio)\//.test(url.pathname) ||
     /\.(woff2?|svg|webp|png|jpg)$/.test(url.pathname);
   if (!cacheable) return;
   // Hashed build files never change: cache first. Carvings and paintings

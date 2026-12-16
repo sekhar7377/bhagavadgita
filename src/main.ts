@@ -116,6 +116,11 @@ setMotion(paused);
 
 // --- intro and sound -------------------------------------------------------
 const sound = createSound();
+// Fetch the music in the background once the page itself has arrived, so
+// it is in memory before anyone presses Enter.
+const warmMusic = () => window.setTimeout(() => void sound.prefetch(), 300);
+if (document.readyState === "complete") warmMusic();
+else window.addEventListener("load", warmMusic, { once: true });
 const loader = document.querySelector<HTMLElement>("#loader")!;
 const loaderSound = loader.querySelector<HTMLButtonElement>(".loader-sound")!;
 const soundToggle = document.querySelector<HTMLButtonElement>(".sound-toggle")!;
@@ -130,16 +135,19 @@ loader.addEventListener("click", () => void sound.enable());
 soundToggle.addEventListener("click", () => void sound.toggle());
 lenis?.stop();
 // The home page opens on the entry title; it waits for the visitor's click.
-const entry = loader.querySelector(".entry-word")
-  ? mountEntry({
-      loader,
-      reducedMotion: paused,
-      ready: () =>
-        (loader as HTMLElement & { isReady?: () => boolean }).isReady?.() ??
-        true,
-      onEnter: () => void sound.enable(),
-    })
-  : undefined;
+// Coming back to it (Back button) goes straight in: they already entered.
+const cameBack = navigation?.type === "back_forward";
+const entry =
+  loader.querySelector(".entry-word") && !cameBack
+    ? mountEntry({
+        loader,
+        reducedMotion: paused,
+        ready: () =>
+          (loader as HTMLElement & { isReady?: () => boolean }).isReady?.() ??
+          true,
+        onEnter: () => void sound.enable(),
+      })
+    : undefined;
 if (!entry) loader.querySelector(".entry")?.remove();
 runLoader({
   loader,
@@ -154,6 +162,9 @@ runLoader({
     // Wait for the intro to finish fading so the first rise is seen whole.
     window.setTimeout(() => relief?.reveal(), paused ? 0 : 650);
     prefetchWall();
+    // The visitor turned sound on earlier in this visit: carry it on (or at
+    // their first tap, if the browser wants a gesture on this page).
+    if (sound.wanted && !sound.enabled) void sound.enable();
   },
 });
 
@@ -327,6 +338,8 @@ function artworkFailed() {
 }
 artwork?.addEventListener("error", artworkFailed);
 if (artwork?.complete && artwork.naturalWidth === 0) artworkFailed();
+// Read-only handle for the automated site audit (tests/audit).
+(window as Window & { __wall?: unknown }).__wall = relief;
 mountResilience({
   sound,
   wake() {

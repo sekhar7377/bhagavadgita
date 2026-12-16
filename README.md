@@ -1,6 +1,19 @@
-# Bhagavad Gītā — The Stillness Before Action
+# Mahābhārata — The Eighteen Eclipses
 
-A contemplative digital exhibition, built incrementally. **Current milestone:** an opening wall where an original Kurukṣetra bas-relief rises out of plaster under the pointer, on a GPU feedback field with lighting baked at five depths; plus the earlier prologue, battlefield artwork, dark menu and reflection.
+An immersive retelling of the Mahābhārata, carved into a living ivory-plaster wall. As visitors move through the story, each scene rises out of the plaster under the cursor or touch: the vow of Bhīṣma, the dice hall, the forest exile, the Bhagavad Gītā on the field of Kurukṣetra, and the long road to heaven.
+
+**Live:** https://sekhar7377.github.io/bhagavadgita/
+
+Designed and developed by **Made of Next**. © 2026 Made of Next. All rights reserved.
+
+## The experience
+
+- Six chapters: the home wall, Hastināpura, the Assembly Hall, the Forest, Kurukṣetra and the Ascent, each with its own carved wall and story paths that open on demand.
+- A real-time WebGL relief engine: every panel is a height field lit at five baked depths and raised by a GPU feedback field that follows the visitor's hand.
+- A recorded flute score, faded in on entry and carried from chapter to chapter.
+- Works without WebGL (readable fallback walls), honours reduced motion, supports keyboard use, and keeps every page already seen available offline.
+
+## Development
 
 ```sh
 npm ci
@@ -9,8 +22,12 @@ npm run build
 npm test
 ```
 
-Requires Node 22.12+ (validated with Node 24.22.1). Browser tests use `CHROMIUM_PATH`, else `/usr/bin/chromium`, else `/opt/pw-browsers/chromium`.
+Node 22.12 or later. Browser tests use `CHROMIUM_PATH` if set.
 
-Start future sessions with [HANDOFF.md](HANDOFF.md). See [DESIGN.md](DESIGN.md) for visual intent, [creative brief](docs/CREATIVE_BRIEF.md) for the full vision, and [asset register](docs/ASSET_REGISTER.md) for source/derived media.
+Whole-site audit on the production build (every page, every scene, links, back and forward):
 
-This is an opening, not the completed 18-chapter experience. The sculpture is derived from the project's own artwork by depth estimation; it does not yet reach the hand-sculpted quality of the reference. Chapter routes, a verified Sanskrit/translation reader and audio are future milestones. Current prose is editorial, not scripture translation.
+```sh
+BASE_PATH=/bhagavadgita/ npm run build
+npx vite preview --port 4173 --base /bhagavadgita/
+node scripts/audit-site.mjs
+```
